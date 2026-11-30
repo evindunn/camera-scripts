@@ -5,7 +5,7 @@ description = "Python scripts for photography workflows."
 readme = "README.md"
 license = "MIT"
 authors = [
-    {name = "Evin Dunn",email = "evindunn14@gmail.com"}
+    { name = "Evin Dunn" }
 ]
 requires-python = ">=3.10"
 dependencies = ["pillow (>=10.1)"]
