@@ -1,0 +1,13 @@
+[project]
+name = "camera-scripts"
+version = "0.1.0"
+description = "Python scripts for photography workflows."
+readme = "README.md"
+authors = [
+    {name = "Evin Dunn",email = "evindunn14@gmail.com"}
+]
+requires-python = ">=3.10"
+dependencies = ["pillow (>=10.1)"]
+
+[tool.poetry]
+package-mode = false
