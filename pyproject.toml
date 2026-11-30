@@ -8,7 +8,7 @@ authors = [
     { name = "Evin Dunn" }
 ]
 requires-python = ">=3.10"
-dependencies = ["pillow (>=10.1)"]
+dependencies = ["pillow (>=10.1)", "python-dotenv (>=1.2.4,<2.0.0)"]
 
 [tool.poetry]
 package-mode = false
