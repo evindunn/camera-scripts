@@ -11,5 +11,5 @@ This repo contains scripts for working with images shot on my digital camera, wh
 - Preserve source files and refuse to overwrite existing outputs. Default exports go in the current working directory.
 - Preserve aspect ratio and never enlarge web exports. Defaults are JPEG quality 95, 4:4:4, and a 3840-pixel maximum long edge.
 - Keep Photos imports explicit: require one or more paths, retain duplicate checking, and pass filenames as arguments rather than interpolating AppleScript.
-- Keep reviewer measurements deterministic and prompts concise. Send resized, metadata-stripped previews and allowlisted exposure metadata; JPEG brightness statistics cannot establish RAW clipping or exposure quality by themselves.
-- The reviewer uses the OpenAI Responses API through the standard library. Keep credentials in `OPENAI_API_KEY`, retain offline dry runs, and mock paid requests in tests.
+- For photography reviews, use the repo-local [photography-reviewer skill](./.agents/skills/photography-reviewer/SKILL.md): prepare a bundle, inspect its images and analysis, write findings, then generate the report.
+- Keep reviewer extraction and report rendering deterministic. The active model supplies the critique; scripts do not call a separate API or load credentials. JPEG brightness statistics cannot establish RAW clipping or exposure quality by themselves.

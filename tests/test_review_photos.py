@@ -1,6 +1,5 @@
-"""Verify local analysis, image pairing, and the paid API boundary."""
+"""Check deterministic review bundles without API credentials or network calls."""
 
-import base64
 import contextlib
 import io
 import json
@@ -8,18 +7,24 @@ import pathlib
 import tempfile
 import unittest
 import unittest.mock
-import urllib.error
 
 import PIL.Image
 
 import scripts.review_photos as reviewer
 
 
+def fake_photo(source: pathlib.Path, *, photo_id: str, output_dir: pathlib.Path) -> dict:
+    """Create a local preview record without requiring a real RAW fixture."""
+    preview = output_dir / f"{photo_id}.jpg"
+    PIL.Image.new("RGB", (120, 80), "gray").save(preview)
+    return {"id": photo_id, "filename": source.name, "preview": preview.name, "settings": {"ISO": 200}}
+
+
 class ReviewPhotosTests(unittest.TestCase):
-    """Check reviewer behavior without sending photos to the API."""
+    """Verify image preparation, identity, and partial failures."""
 
     def test_brightness_measurements_are_not_exposure_grades(self):
-        """Measure near-black and near-white JPEG samples and spatial brightness."""
+        """Measure JPEG dark and bright areas without assigning an exposure grade."""
         image = PIL.Image.new("RGB", (30, 30), "black")
         image.paste("white", (15, 0, 30, 30))
         facts = reviewer.measure_exposure(image)
@@ -27,27 +32,6 @@ class ReviewPhotosTests(unittest.TestCase):
         self.assertEqual(facts["near_white_luminance_ge_250_percent"], 50)
         self.assertEqual(facts["grid_3x3_mean_luminance_row_major"], [0, 127.5, 255] * 3)
         self.assertNotIn("exposure_grade", facts)
-
-    def test_request_pairs_each_id_with_its_own_image(self):
-        """Keep photo identity, exposure facts, and image content together."""
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            records = []
-            for index in range(2):
-                preview = root / f"{index}.jpg"
-                preview.write_bytes(f"image-{index}".encode())
-                records.append({"id": f"photo_{index}", "filename": f"{index}.CR3",
-                                "settings": {"ISO": 100}, "preview": preview.name})
-            request = reviewer.build_request(records, output_dir=root, model="vision-model", tokens=3000)
-        content = request["input"][0]["content"]
-        for index in range(2):
-            facts = json.loads(content[index * 2]["text"])
-            self.assertEqual(facts["id"], f"photo_{index}")
-            self.assertNotIn("preview", facts)
-            data = content[index * 2 + 1]["image_url"].split(",", 1)[1]
-            self.assertEqual(base64.b64decode(data), f"image-{index}".encode())
-        self.assertFalse(request["store"])
-        self.assertEqual(request["max_output_tokens"], 3000)
 
     def test_metadata_is_allowlisted(self):
         """Exclude location, serial numbers, and source paths from prepared facts."""
@@ -66,79 +50,73 @@ class ReviewPhotosTests(unittest.TestCase):
                     )
             self.assertEqual(record["settings"], {"ISO": 200})
 
-    def test_dry_run_never_calls_api(self):
-        """Produce local artifacts with no credential and no network call."""
+    def test_bundle_needs_no_credentials_and_keeps_duplicate_names_distinct(self):
+        """Create a complete local bundle for same-named files from two folders."""
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
-            source = root / "photo.CR3"
-            source.touch()
-            output = root / "review"
+            sources = []
+            for name in ("first", "second"):
+                folder = root / name
+                folder.mkdir()
+                source = folder / "photo.CR3"
+                source.touch()
+                sources.append(source)
+            output = root / "bundle"
             with contextlib.ExitStack() as stack:
                 stack.enter_context(unittest.mock.patch.dict("os.environ", {}, clear=True))
                 stack.enter_context(unittest.mock.patch("sys.argv", [
-                    "review_photos", str(source), "--dry-run", "-o", str(output)
+                    "review_photos", *(str(source) for source in sources), str(sources[0]), "-o", str(output)
                 ]))
-                stack.enter_context(unittest.mock.patch.object(reviewer, "prepare_photo", return_value={"id": "photo_0001"}))
-                request = stack.enter_context(unittest.mock.patch.object(reviewer, "request_review"))
+                prepare = stack.enter_context(unittest.mock.patch.object(reviewer, "prepare_photo", side_effect=fake_photo))
                 stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
                 self.assertEqual(reviewer.main(), 0)
-                request.assert_not_called()
-            self.assertTrue((output / "analysis.json").is_file())
+            self.assertEqual(prepare.call_count, 2)
+            manifest = json.loads((output / "analysis.json").read_text())
+            template = json.loads((output / "findings.template.json").read_text())
+            ids = [photo["id"] for photo in manifest["photos"]]
+            self.assertEqual(ids, ["photo_0001", "photo_0002"])
+            self.assertEqual([entry["id"] for entry in template["photo_reviews"]], ids)
+            self.assertEqual(manifest["contact_sheets"][0]["photo_ids"], ids)
+            with PIL.Image.open(output / manifest["contact_sheets"][0]["path"]) as sheet:
+                self.assertEqual(sheet.size, (1280, 270))
+            for photo in manifest["photos"]:
+                self.assertTrue((output / photo["preview"]).is_file())
             self.assertFalse((output / "review.md").exists())
 
-    def test_chunked_reviews_and_summary_are_saved(self):
-        """Send each photo once, then synthesize completed group reviews."""
+    def test_partial_failure_is_recorded_without_losing_other_photos(self):
+        """Save successful photos and extraction errors, returning a failure status."""
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
-            sources = [root / f"{index}.CR3" for index in range(3)]
-            for source in sources:
-                source.touch()
-            output = root / "review"
-            response = {"status": "completed", "output": [{"type": "message", "content": [
-                {"type": "output_text", "text": "Try a lower viewpoint."}
-            ]}]}
+            output = root / "bundle"
+            good = {"id": "photo_0002", "filename": "good.CR3", "preview": "good.jpg"}
             with contextlib.ExitStack() as stack:
-                stack.enter_context(unittest.mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-only"}))
                 stack.enter_context(unittest.mock.patch("sys.argv", [
-                    "review_photos", *(str(source) for source in sources),
-                    "--batch-size", "2", "-o", str(output)
+                    "review_photos", "bad.CR3", "good.CR3", "-o", str(output)
                 ]))
                 stack.enter_context(unittest.mock.patch.object(
-                    reviewer, "prepare_photo", side_effect=[{"id": str(index)} for index in range(3)]
+                    reviewer, "prepare_photo", side_effect=[ValueError("No JPEG preview"), good]
                 ))
-                build = stack.enter_context(unittest.mock.patch.object(reviewer, "build_request", return_value={}))
-                request = stack.enter_context(unittest.mock.patch.object(reviewer, "request_review", return_value=response))
+                stack.enter_context(unittest.mock.patch.object(reviewer, "make_contact_sheets", return_value=[]))
                 stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
-                self.assertEqual(reviewer.main(), 0)
-            self.assertEqual([len(call.args[0]) for call in build.call_args_list], [2, 1])
-            self.assertEqual(request.call_count, 3)
-            self.assertEqual(request.call_args.args[0]["instructions"], reviewer.SUMMARY_PROMPT)
-            self.assertIn("Try a lower viewpoint.", (output / "review.md").read_text())
-            self.assertTrue((output / "response_summary.json").is_file())
+                self.assertEqual(reviewer.main(), 1)
+            manifest = json.loads((output / "analysis.json").read_text())
+            self.assertEqual(manifest["photos"], [good])
+            self.assertEqual(manifest["errors"][0]["filename"], "bad.CR3")
+            template = json.loads((output / "findings.template.json").read_text())
+            self.assertEqual([entry["id"] for entry in template["photo_reviews"]], ["photo_0002"])
 
-    def test_http_error_does_not_expose_credentials_or_retry(self):
-        """Report an HTTP failure without echoing credentials or retrying a paid call."""
-        error = urllib.error.HTTPError(reviewer.API_URL, 429, "quota", {}, None)
-        with unittest.mock.patch.object(reviewer.urllib.request, "urlopen", side_effect=error) as send:
-            with self.assertRaisesRegex(ValueError, "HTTP 429") as failure:
-                reviewer.request_review({}, api_key="secret-test-key")
-        send.assert_called_once()
-        self.assertNotIn("secret-test-key", str(failure.exception))
-
-    def test_incomplete_response_is_rejected(self):
-        """Do not present a token-limited response as a complete review."""
-        data = io.StringIO('{"status": "incomplete"}')
-        with unittest.mock.patch.object(reviewer.urllib.request, "urlopen", return_value=data):
-            with self.assertRaisesRegex(ValueError, "incomplete"):
-                reviewer.request_review({}, api_key="test-only")
-
-    def test_refused_review_is_rejected(self):
-        """Report refusal rather than silently writing an empty report."""
-        response = {"output": [{"type": "message", "content": [{"type": "refusal"}]}]}
-        with self.assertRaisesRegex(ValueError, "declined"):
-            reviewer.response_text(response)
+    def test_contact_sheets_cover_more_than_one_page(self):
+        """Include each ID exactly once across multiple contact sheets."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            records = [fake_photo(pathlib.Path("photo.CR3"), photo_id=f"photo_{index:04d}", output_dir=root)
+                       for index in range(13)]
+            sheets = reviewer.make_contact_sheets(records, root)
+            self.assertEqual([len(sheet["photo_ids"]) for sheet in sheets], [12, 1])
+            self.assertEqual([photo_id for sheet in sheets for photo_id in sheet["photo_ids"]],
+                             [record["id"] for record in records])
 
 
 if __name__ == "__main__":

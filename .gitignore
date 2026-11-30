@@ -31,3 +31,6 @@ Thumbs.db
 .CR3.*
 *.jpeg
 *.jpg
+
+photography_review_*/
+*.pdf
