@@ -16,6 +16,7 @@ Run scripts with `poetry run python scripts/<script>.py`. Use `--help` for optio
 
 ## Scripts
 
+- [auto_exposure.py](scripts/auto_exposure.py): Automatically adjusts exposure for one or more RAW, JPEG, or PNG files or directories. Saves `<name>_auto.jpg` without overwriting existing files. Uses embedded previews for RAW; limits correction to two stops and protects highlights. Example: `poetry run python scripts/auto_exposure.py IMG_0001.CR3 IMG_0002.JPG -o exports`. The output directory must exist.
 - [exposure_footer.py](scripts/exposure_footer.py): Exports a CR3 preview with shutter speed, ISO, aperture, and focal length on a black footer. Saves `<name>_exposure.jpg` in the current directory.
 - [batch_exposure_footer.py](scripts/batch_exposure_footer.py): Adds exposure footers to one or more CR3 files or directories. Directory scans do not include subdirectories.
 - [raw_to_jpeg_web.py](scripts/raw_to_jpeg_web.py): Exports embedded RAW previews as JPEGs at quality 95, preserving aspect ratio and scaling down only above a 3840-pixel long edge. Accepts files or directories and saves `<name>_web.jpg` in the current directory.
