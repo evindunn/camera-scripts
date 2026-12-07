@@ -148,6 +148,7 @@ def main() -> int:
         if not isinstance(analysis, dict) or not isinstance(findings, dict):
             raise ValueError("Analysis and findings must be JSON objects.")
         text = render_report(analysis, findings, bundle_dir=manifest.parent, output=output)
+        output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("x", encoding="utf-8") as destination:
             destination.write(text)
         print(output)

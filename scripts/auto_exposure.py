@@ -103,7 +103,7 @@ def export_photo(source: pathlib.Path, *, output_dir: pathlib.Path, max_size: in
     """Save a corrected JPEG without replacing a source or existing output.
 
     :param source: Input photo path.
-    :param output_dir: Existing output directory.
+    :param output_dir: Output directory, created with missing parents.
     :param max_size: Maximum long edge, or zero to retain original dimensions.
     :param quality: JPEG quality from 1 to 100.
     :returns: Output path and exposure adjustment in stops.
@@ -115,8 +115,7 @@ def export_photo(source: pathlib.Path, *, output_dir: pathlib.Path, max_size: in
         raise ValueError('Invalid size or JPEG quality.')
     if not source.is_file() or source.suffix.lower() not in SUPPORTED_EXTENSIONS:
         raise ValueError('Source must be a supported RAW, JPEG, or PNG file.')
-    if not output_dir.is_dir():
-        raise ValueError('Output directory must already exist.')
+    output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f'{source.stem}_auto.jpg'
     if output.exists():
         raise ValueError(f'Output already exists: {output}')

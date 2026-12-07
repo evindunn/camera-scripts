@@ -174,6 +174,7 @@ def render_pdf(source: pathlib.Path, output: pathlib.Path) -> None:
         canvas.restoreState()
 
     document.build(story, onFirstPage=draw_footer, onLaterPages=draw_footer)
+    output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("xb") as destination:
         destination.write(buffer.getvalue())
 

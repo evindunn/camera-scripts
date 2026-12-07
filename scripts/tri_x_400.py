@@ -45,7 +45,7 @@ def export_photo(
     """Export a monochrome RAW preview without overwriting existing files.
 
     :param source: Supported RAW file containing a JPEG preview.
-    :param output_dir: Existing destination directory.
+    :param output_dir: Destination directory, created with missing parents.
     :param max_size: Maximum long edge in pixels, or zero for original size.
     :param quality: JPEG quality from 1 to 100.
     :returns: Absolute output path.
@@ -58,8 +58,7 @@ def export_photo(
         raise ValueError('Size must be nonnegative and quality must be between 1 and 100.')
     if not source.is_file() or source.suffix.lower() not in raw_to_jpeg_web.RAW_EXTENSIONS:
         raise ValueError('Source must be an existing supported RAW file.')
-    if not output_dir.is_dir():
-        raise ValueError('Output directory must already exist.')
+    output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f'{source.stem}_mono.jpg'
     if output.exists():
         raise ValueError(f'Output already exists: {output}')

@@ -49,7 +49,7 @@ def export_photo(
     """Export an oriented preview as an optimized progressive sRGB JPEG.
 
     :param source: RAW file with an embedded JPEG preview.
-    :param output_dir: Existing destination directory.
+    :param output_dir: Destination directory, created with missing parents.
     :param max_size: Maximum long edge in pixels, or zero for original size.
     :param quality: JPEG quality from 1 to 100.
     :returns: Absolute output path.
@@ -62,8 +62,7 @@ def export_photo(
     if source.suffix.lower() not in RAW_EXTENSIONS or not source.is_file():
         raise ValueError("Source must be an existing supported RAW file.")
     output_dir = output_dir.expanduser().resolve()
-    if not output_dir.is_dir():
-        raise ValueError("Output directory must already exist.")
+    output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f"{source.stem}_web.jpg"
     if output.exists():
         raise ValueError(f"Output already exists: {output}")

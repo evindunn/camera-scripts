@@ -128,6 +128,7 @@ def export_photo(source: pathlib.Path, output: pathlib.Path | None = None) -> pa
     result = add_footer(image, text)
     options = {"icc_profile": image.info["icc_profile"]} if image.info.get("icc_profile") else {}
     # Exclusive creation prevents replacement of an existing photo.
+    output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("xb") as destination:
         result.save(destination, format="JPEG", quality=95, subsampling=0, **options)
     return output

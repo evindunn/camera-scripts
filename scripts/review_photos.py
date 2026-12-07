@@ -153,7 +153,7 @@ def main() -> int:
             args.output_dir.expanduser().resolve() if args.output_dir
             else pathlib.Path.cwd() / f"photography_review_{stamp}"
         )
-        output_dir.mkdir()
+        output_dir.mkdir(parents=True)
         records, errors = [], []
         for index, source in enumerate(files, start=1):
             photo_id = f"photo_{index:04d}"
