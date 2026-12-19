@@ -17,6 +17,7 @@ Scripts create missing output directories, including parent directories.
 
 ## Scripts
 
+- [kodak_gold_200.py](scripts/kodak_gold_200.py) exports embedded RAW previews with warm midtones, moderate saturation, and gentle contrast. Saves `<name>_gold.jpg` with the same size and quality defaults as the web exporter. Example command `poetry run python scripts/kodak_gold_200.py IMG_0001.CR3`.
 - [tri_x_400.py](scripts/tri_x_400.py): Exports RAW embedded previews with neutral black and white and a gentle contrast +1 S-curve for a restrained Tri-X 400-inspired look, without added grain. Saves `<name>_mono.jpg`; uses the same size and quality defaults as the web exporter. Example: `poetry run python scripts/tri_x_400.py IMG_0001.CR3`.
 - [auto_exposure.py](scripts/auto_exposure.py): Automatically adjusts exposure for one or more RAW, JPEG, or PNG files or directories. Saves `<name>_auto.jpg` without overwriting existing files. Uses embedded previews for RAW; limits correction to two stops and protects highlights. Example: `poetry run python scripts/auto_exposure.py IMG_0001.CR3 IMG_0002.JPG -o exports`.
 - [exposure_footer.py](scripts/exposure_footer.py): Exports a CR3 preview with shutter speed, ISO, aperture, and focal length on a black footer. Saves `<name>_exposure.jpg` in the current directory.
